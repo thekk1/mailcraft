@@ -251,7 +251,7 @@ impl FindItems {
                 }
             }
         }
-        page.last = root.attribute("IncludesLastItemInRange").is_none_or(|last| !last.trim().eq_ignore_ascii_case("false"));
+        page.last = crate::folder::includes_last_item(root);
         page.next = root.attribute("IndexedPagingOffset").and_then(|next| next.trim().parse::<u32>().ok());
         Ok(page)
     }

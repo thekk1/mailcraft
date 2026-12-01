@@ -403,10 +403,18 @@ impl FindFolder {
                 }
             }
         }
-        page.last = root.attribute("IncludesLastItemInRange").is_none_or(|last| !last.trim().eq_ignore_ascii_case("false"));
+        page.last = includes_last_item(root);
         page.next = root.attribute("IndexedPagingOffset").and_then(|next| next.trim().parse::<u32>().ok());
         Ok(page)
     }
+}
+
+/// Both FindFolder and FindItem use this flag on their RootFolder.
+pub(crate) fn includes_last_item(root: &Node) -> bool {
+    root.attribute("IncludesLastItemInRange").is_none_or(|value| {
+        let value = value.trim();
+        value != "0" && !value.eq_ignore_ascii_case("false")
+    })
 }
 
 /// A folder element (not inside a response message, as `GetFolder` has it).

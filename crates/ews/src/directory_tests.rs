@@ -454,6 +454,17 @@ fn a_page_hands_on_the_servers_next_offset() {
     assert_eq!(bare.next, None, "a server that says nothing leaves the count to us");
 }
 
+#[test]
+fn folder_and_item_pages_accept_numeric_last_page_flags() {
+    let folders = crate::folder::FindFolder::new(crate::folder::DistinguishedFolder::MessageRoot, true, 0, 100);
+    let items = FindItems::new(Kind::Calendar, "folder", 0, 100);
+    for (flag, last) in [("0", false), ("1", true)] {
+        let root = format!(r#"<m:RootFolder IncludesLastItemInRange="{flag}"/>"#);
+        assert_eq!(folders.answer(&answer("FindFolder", &root)).unwrap().last, last);
+        assert_eq!(items.answer(&answer("FindItem", &root)).unwrap().last, last);
+    }
+}
+
 /// The body properties came with Exchange 2013's schema; a read that names them against an
 /// older server fails whole, so they may only be asked for when the version has them.
 #[test]
