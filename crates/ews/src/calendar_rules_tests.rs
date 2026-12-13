@@ -2055,6 +2055,60 @@ fn a_retry_that_confirms_a_held_series_gone_reaches_the_old_download() {
     assert!(!room.spent(), "the leaving copy's place comes back to the run's room, not just the trial one");
 }
 
+/// The cut read confirmed a series gone; the retry finds it again — the server answers it, but
+/// the copy doesn't fit the room left. The retry replaces the cut read, yet its answer beats the
+/// older removal: the removal may not ride along into the accepted download, and the series
+/// waits for a later read instead of being deleted from the cache (#2753).
+#[test]
+fn a_retry_that_found_a_removed_series_but_couldnt_pay_for_it_beats_the_removal() {
+    let master = |id: &str, extra: &str| {
+        format!(
+            r#"<t:CalendarItem><t:ItemId Id="{id}" ChangeKey="k"/><t:Subject>{id}</t:Subject>{extra}<t:Start>2026-10-14T09:00:00Z</t:Start><t:End>2026-10-14T10:00:00Z</t:End><t:CalendarItemType>RecurringMaster</t:CalendarItemType></t:CalendarItem>"#
+        )
+    };
+    let big = "z".repeat(10_000);
+    // (The listing brings a and b; s, held for gone, is asked by name. All three answer, but s
+    // is too large for the room left: it is read, and not kept.)
+    let server = Script::new(&[
+        view(&format!("{}{}", master("a", ""), master("b", ""))),
+        whole(&[Some(master("a", "")), Some(master("b", "")), Some(master("s", &format!(r#"<t:Body BodyType="Text">{big}</t:Body>"#)))]),
+    ]);
+    let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new("test")).unwrap();
+    let mut run = test_run(&client, &server);
+    let request = mailcraft_model::sync::EwsDirectoryRequest {
+        account: 1,
+        from: 0,
+        to: 2_000_000_000,
+        series: vec![mailcraft_model::remote::CalendarAsk { calendar: String::new(), series: vec!["s".to_owned()] }],
+        ..Default::default()
+    };
+    let had = mailcraft_model::remote::EventsDownload {
+        events: vec![mailcraft_model::remote::RemoteEvent { id: "a".to_owned(), ..Default::default() }],
+        gone: vec!["s".to_owned()],
+        ..Default::default()
+    };
+    let mut out = mailcraft_model::sync::EwsDirectoryResult { events: vec![had], ..Default::default() };
+    // (Room for the small copies and no more: s's answer can be read but not paid for.)
+    let mut room = crate::directory_run::EventsRoom::for_tests(2, 4096);
+    let cut = [crate::directory_run::CutCalendar {
+        folder: calendar_folder(),
+        calendar: String::new(),
+        group: String::new(),
+        from: 0,
+        to: 2_000_000_000,
+        plain: false,
+    }];
+    let Some(Ok(())) = crate::standin::block_on(run.read_calendars_again(&request, &mut out, &mut room, &cut)) else { panic!("not read") };
+    assert_eq!(out.events.len(), 1);
+    assert_eq!(out.events[0].events.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["a", "b"], "the retry stands in the cut read's place");
+    assert!(
+        out.events[0].gone.iter().all(|said| said != "s"),
+        "the retry saw the series on the server: the older removal does not ride along: {:?}",
+        out.events[0].gone
+    );
+    assert!(!out.events[0].complete, "the series the room couldn't pay for leaves the read not whole");
+}
+
 /// A server that names no versions: an event read to know what it is is read again for the
 /// stretch, as it may have changed, and still takes one place.
 #[test]

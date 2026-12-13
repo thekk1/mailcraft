@@ -955,7 +955,10 @@ impl<E: HttpExchange> Run<'_, E> {
                     // even when the retry couldn't bring the item itself: the server showed it
                     // in a listing or a view, so the earlier "gone" is no longer the newest
                     // word, and deleting the cached copy on its strength would empty a calendar
-                    // from an incomplete answer (#1365 review).)
+                    // from an incomplete answer (#1365 review). An item the retry read but
+                    // couldn't pay a place for is such an answer too: the server has the
+                    // series and a later read brings the copy, while carrying the older removal
+                    // over would delete it in the meantime (#2753).)
                     let sighted: std::collections::HashSet<&str> = download.sighted.iter().map(String::as_str).collect();
                     for gone in &old.gone {
                         if !fresh.contains(gone.as_str()) && !download.gone.contains(gone) && !sighted.contains(gone.as_str()) {
