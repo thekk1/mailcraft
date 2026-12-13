@@ -1296,6 +1296,14 @@ fn edit(s: &mut Session, v: &Value) -> CmdResult {
     // never its (#1365 review).)
     let ews_now = s.mailbox.account(id).and_then(super::public_folders::server_of);
     if ews_now != ews_before {
+        // (Put aside before it goes, as a removal does: this run can still be refused after the
+        // mailbox is changed — an agent taking what the owner is changing, say — and a refused
+        // step says nothing was changed, listing and pending browse included. An edit that goes
+        // through lets the listing go: the aside only ever comes back with a failure (#1270
+        // review).)
+        if s.public_folders.contains_key(&id) {
+            s.public_aside = Some(s.public_folders.clone());
+        }
         s.public_folders.remove(&id);
         let shown: Vec<String> = s.mailbox.account(id).map(|a| a.opened_public.iter().map(|o| o.id.clone()).collect()).unwrap_or_default();
         let mut removed = 0usize;
@@ -1502,6 +1510,13 @@ pub(crate) fn remove_within(s: &mut Session, id: Id, budget: u64) -> Result<usiz
     }
     // (Their mailbox's working hours go once the removal has gone through: `Session::run`.)
     s.mailbox.remove_account(id)?;
+    // (Put aside before they go: this run can still be refused after the mailbox is changed —
+    // an agent taking what the owner is changing, say — and a refused step says nothing was
+    // changed, listings included. A removal that goes through lets them go: the aside only
+    // ever comes back with a failure (#1270 review).)
+    if s.public_folders.keys().any(|account| going.contains(account)) {
+        s.public_aside = Some(s.public_folders.clone());
+    }
     s.public_folders.retain(|account, _| !going.contains(account));
     // Where the sync driver's jobs and permissions stood for them goes too (to-dos, rules,
     // automatic replies, the calendar, the Favorites, free and busy times, what waited to be
