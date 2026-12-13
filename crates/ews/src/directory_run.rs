@@ -1804,10 +1804,7 @@ impl<E: HttpExchange> Run<'_, E> {
         // answered as a kind that doesn't settle waits with it, and one the view brought back
         // as a newer master stands at that newer version (#1270 review).)
         for master in stepped.into_iter().filter(|master| {
-            !turned.contains(&master.id)
-                && !flipped.contains(&master.id)
-                && !turned_kind.contains(&master.id)
-                && !replaced.contains(&master.id)
+            !turned.contains(&master.id) && !flipped.contains(&master.id) && !turned_kind.contains(&master.id) && !replaced.contains(&master.id)
         }) {
             if room.restore(&master) {
                 download.events.push(master);
@@ -1879,7 +1876,9 @@ impl<E: HttpExchange> Run<'_, E> {
                 continue;
             }
             match self.ask(&get.element(), &|reply| get.answer(reply)).await {
-                Ok(items) => whole &= took(get.ids(), items, &mut out, &mut gone, changed_kind, answered, saw, confirmed, room, by_name, expected, wanted),
+                Ok(items) => {
+                    whole &= took(get.ids(), items, &mut out, &mut gone, changed_kind, answered, saw, confirmed, room, by_name, expected, wanted)
+                }
                 Err(Asked::Stop(stop)) => return Err(Asked::Stop(stop)),
                 // An answer that can't be used (too big, too many parts, one item the reader
                 // won't take): read again an item at a time, so only what can't be read fails.
@@ -1903,7 +1902,20 @@ impl<E: HttpExchange> Run<'_, E> {
                         match self.ask(&one.element(), &|reply| one.answer(reply)).await {
                             Ok(items) => {
                                 any |= items.iter().any(|item| !matches!(item, directory::Got::Failed));
-                                whole &= took(one.ids(), items, &mut out, &mut gone, changed_kind, answered, saw, confirmed, room, by_name, expected, wanted);
+                                whole &= took(
+                                    one.ids(),
+                                    items,
+                                    &mut out,
+                                    &mut gone,
+                                    changed_kind,
+                                    answered,
+                                    saw,
+                                    confirmed,
+                                    room,
+                                    by_name,
+                                    expected,
+                                    wanted,
+                                );
                             }
                             Err(Asked::Stop(stop)) => return Err(Asked::Stop(stop)),
                             Err(_) => whole = false,
@@ -2159,9 +2171,8 @@ impl<E: HttpExchange> Run<'_, E> {
         // (One day of one series, from one page, within a room of its own. A lookup the room cut
         // short may have missed the very occurrence: nothing is picked from it, it is tried later.)
         let mut room = EventsRoom::new();
-        let (items, read_whole, _) = self
-            .read_whole(&ids, &mut room, &[], &[], &mut Vec::new(), &|_| true, &mut Vec::new(), &mut Vec::new(), &mut Vec::new())
-            .await?;
+        let (items, read_whole, _) =
+            self.read_whole(&ids, &mut room, &[], &[], &mut Vec::new(), &|_| true, &mut Vec::new(), &mut Vec::new(), &mut Vec::new()).await?;
         if room.spent() {
             return Err(Asked::Bad);
         }

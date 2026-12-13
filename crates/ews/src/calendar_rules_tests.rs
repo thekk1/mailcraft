@@ -1279,7 +1279,11 @@ fn an_occurrence_stands_with_the_master_the_view_brought_back() {
         ["o-1", "s-1"],
         "the day stands with the newer master the view brought back"
     );
-    assert!(read.complete, "the listing, the series read and the view agree on the series: {:?}", read.events.iter().map(|e| (&e.id, e.change_key.as_str())).collect::<Vec<_>>());
+    assert!(
+        read.complete,
+        "the listing, the series read and the view agree on the series: {:?}",
+        read.events.iter().map(|e| (&e.id, e.change_key.as_str())).collect::<Vec<_>>()
+    );
 }
 
 /// The first read confirmed a series gone; the retry couldn't determine that item's status.

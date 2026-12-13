@@ -1060,20 +1060,9 @@ fn an_old_single_item_read_to_know_it_takes_no_room() {
     let ids = ["old".to_owned(), "now".to_owned()];
     let items = vec![directory::Got::Item(Box::new(old)), directory::Got::Item(Box::new(now))];
     let (mut out, mut gone, mut changed, mut saw) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    assert!(took(
-        &ids,
-        items,
-        &mut out,
-        &mut gone,
-        &mut changed,
-        &mut Vec::new(),
-        &mut saw,
-        &mut Vec::new(),
-        &mut room,
-        &[],
-        &[],
-        &|e| e.start < 2_000 && e.end >= 500
-    ));
+    assert!(took(&ids, items, &mut out, &mut gone, &mut changed, &mut Vec::new(), &mut saw, &mut Vec::new(), &mut room, &[], &[], &|e| e.start
+        < 2_000
+        && e.end >= 500));
     assert_eq!(out.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["now"]);
     assert!(gone.is_empty(), "an unknown id the stretch doesn't want is nobody's, not a gone");
     assert!(changed.is_empty(), "and nobody's a kind change");
@@ -1093,20 +1082,9 @@ fn a_known_series_that_came_back_as_an_out_of_window_single_is_gone() {
     let known = ["s-1".to_owned()];
     let items = vec![directory::Got::Item(Box::new(single))];
     let (mut out, mut gone, mut changed, mut saw) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    assert!(took(
-        &ids,
-        items,
-        &mut out,
-        &mut gone,
-        &mut changed,
-        &mut Vec::new(),
-        &mut saw,
-        &mut Vec::new(),
-        &mut room,
-        &known,
-        &known,
-        &|e| e.kind == RemoteEventKind::SeriesMaster || (e.start < 2_000 && e.end >= 500)
-    ));
+    assert!(took(&ids, items, &mut out, &mut gone, &mut changed, &mut Vec::new(), &mut saw, &mut Vec::new(), &mut room, &known, &known, &|e| e.kind
+        == RemoteEventKind::SeriesMaster
+        || (e.start < 2_000 && e.end >= 500)));
     assert!(out.is_empty(), "the out-of-window single takes no room of the stretch");
     assert_eq!(changed, ["s-1"], "the whole read has the item and it isn't a series any more");
     assert!(gone.is_empty(), "an item the read has is not a 'no such item'");
@@ -1128,9 +1106,20 @@ fn a_listed_known_series_that_came_back_as_an_out_of_window_single_is_gone_too()
     // (The `by_name` set is empty: the listing named this id, so it wasn't asked about by name.
     // ItemNotFound keeps its narrower rule — `gone` stays gated by `by_name` — while the kind
     // change rides the full expected set.)
-    assert!(took(&ids, items, &mut out, &mut gone, &mut changed, &mut Vec::new(), &mut Vec::new(), &mut Vec::new(), &mut room, &[], &expected, &|e| e.kind
-        == RemoteEventKind::SeriesMaster
-        || (e.start < 2_000 && e.end >= 500)));
+    assert!(took(
+        &ids,
+        items,
+        &mut out,
+        &mut gone,
+        &mut changed,
+        &mut Vec::new(),
+        &mut Vec::new(),
+        &mut Vec::new(),
+        &mut room,
+        &[],
+        &expected,
+        &|e| e.kind == RemoteEventKind::SeriesMaster || (e.start < 2_000 && e.end >= 500)
+    ));
     assert!(out.is_empty());
     assert_eq!(changed, ["s-2"], "the kind change is reported though the listing named the id");
     assert!(gone.is_empty(), "and a plain gone would still not be this id's answer");
@@ -1147,7 +1136,10 @@ fn a_listed_id_the_server_does_not_have_leaves_the_read_incomplete() {
     let items = vec![directory::Got::Gone];
     let (mut out, mut gone, mut changed) = (Vec::new(), Vec::new(), Vec::new());
     assert!(
-        !took(&ids, items, &mut out, &mut gone, &mut changed, &mut Vec::new(), &mut Vec::new(), &mut Vec::new(), &mut room, &[], &expected, &|e| e.start < 2_000 && e.end >= 500),
+        !took(&ids, items, &mut out, &mut gone, &mut changed, &mut Vec::new(), &mut Vec::new(), &mut Vec::new(), &mut room, &[], &expected, &|e| e
+            .start
+            < 2_000
+            && e.end >= 500),
         "an expected id that isn't `by_name` doesn't answer with a gone of its own"
     );
     assert_eq!(gone, ["s-3"], "it is still told as gone — for the caller that reads a whole answer");
