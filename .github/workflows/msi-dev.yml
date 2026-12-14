@@ -6,6 +6,8 @@ name: MSI for DEV
 #   Actions ▸ MSI for DEV ▸ Run workflow
 
 on:
+  push:
+    branches: [dev-msi]
   workflow_dispatch:
 
 permissions:
