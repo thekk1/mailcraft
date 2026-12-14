@@ -1,0 +1,43 @@
+name: MSI for DEV
+
+# A private helper for building the Windows MSI from the DEV branch on the fork:
+# the standard packaging job can only be called from release.yml, and WiX v5 only
+# runs its Windows Installer logic correctly on Windows. Manual run:
+#   Actions ▸ MSI for DEV ▸ Run workflow
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  msi:
+    name: Windows x64 MSI
+    runs-on: windows-latest
+    env:
+      WIX_VERSION: 5.0.2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master (no releases; pinned by hash) # zizmor: ignore[ref-version-mismatch]
+        with:
+          toolchain: 1.98.1
+          targets: x86_64-pc-windows-msvc
+      - name: WiX v5 with UI and Util extensions
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version $env:WIX_VERSION
+          if ($LASTEXITCODE -ne 0) { throw 'dotnet tool install wix failed' }
+          wix extension add -g "WixToolset.UI.wixext/$env:WIX_VERSION" "WixToolset.Util.wixext/$env:WIX_VERSION"
+          if ($LASTEXITCODE -ne 0) { throw 'wix extension add failed' }
+      - name: Build, sign (unsigned without secrets) and package
+        shell: pwsh
+        run: ./packaging/windows/package.ps1 -Arch x64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msi-windows-x64
+          path: dist/release/*.msi
+          if-no-files-found: error
+          retention-days: 30
